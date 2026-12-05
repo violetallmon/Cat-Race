@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
+import java.util.List;
+import java.util.Locale;
 
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -15,19 +17,29 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.ProgressBar;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Line;
+import javafx.scene.shape.Rectangle;
 import javafx.stage.Stage;
 
 public class RaceWindow extends Application {
 
     private static final int HORSE_COUNT = 6;
-    private static final int SERVER_PORT = 55000;
+    private static final int DEFAULT_PORT = 55000;
+
+    // Track dimensions
+    private static final double TRACK_WIDTH = 440;
+    private static final double TRACK_HEIGHT = 38;
+    private static final double START_X = 14;
+    private static final double FINISH_X = 410;
+    private static final double RACER_WIDTH = 26;
 
     private final ObjectMapper json = new ObjectMapper();
 
-    // Connection and race information
     private ClientConnection connection;
     private boolean closing = false;
 
@@ -36,7 +48,6 @@ public class RaceWindow extends Application {
     private long latestRevision = -1;
     private String currentPhase = "";
 
-    // Display labels
     private final Label connectionLabel = new Label("Disconnected");
     private final Label roundLabel = new Label("Waiting for server");
     private final Label countdownLabel = new Label("Countdown: --");
@@ -44,14 +55,18 @@ public class RaceWindow extends Application {
     private final Label resultLabel = new Label("Race has not started");
     private final Label feedbackLabel = new Label("");
 
-    // Horse lanes
-    private final ProgressBar[] horseBars =
-            new ProgressBar[HORSE_COUNT];
+    private final StackPane[] racers = new StackPane[HORSE_COUNT];
+    private final Label[] horseOwners = new Label[HORSE_COUNT];
 
-    private final Label[] horseOwners =
-            new Label[HORSE_COUNT];
+    private final Color[] colors = {
+        Color.web("#D35454"),
+        Color.web("#397BC6"),
+        Color.web("#3B9C70"),
+        Color.web("#A367C7"),
+        Color.web("#D98B30"),
+        Color.web("#3B9C9F")
+    };
 
-    // Controls
     private final ComboBox<Integer> horseChoice = new ComboBox<>();
 
     private final Button selectButton = new Button("Select Horse");
@@ -63,49 +78,99 @@ public class RaceWindow extends Application {
     public void start(Stage stage) {
 
         Label title = new Label("Network Horse Race");
-        title.setStyle(
-                "-fx-font-size: 24px; -fx-font-weight: bold;");
+        title.setStyle("-fx-font-size: 24px; -fx-font-weight: bold;");
 
-        HBox statusRow = new HBox(
-                25,
-                connectionLabel,
-                roundLabel,
-                countdownLabel
-        );
+        HBox statusRow = new HBox(22,
+                connectionLabel, roundLabel, countdownLabel);
         statusRow.setAlignment(Pos.CENTER_LEFT);
 
-        // Build six horse lanes
-        VBox lanes = new VBox(12);
+        // Labels above the racing tracks
+        Pane trackHeader = new Pane();
+        trackHeader.setPrefSize(TRACK_WIDTH, 22);
+        trackHeader.setMinSize(TRACK_WIDTH, 22);
+
+        Label startText = new Label("START");
+        startText.setLayoutX(START_X);
+        startText.setStyle("-fx-font-weight: bold;");
+
+        Label finishText = new Label("FINISH");
+        finishText.setLayoutX(FINISH_X - 25);
+        finishText.setStyle("-fx-font-weight: bold;");
+
+        trackHeader.getChildren().addAll(startText, finishText);
+
+        Label headerSpacer = new Label("");
+        headerSpacer.setMinWidth(70);
+
+        HBox trackLabels = new HBox(12,
+                headerSpacer, trackHeader);
+
+        VBox lanes = new VBox(10);
 
         for (int i = 0; i < HORSE_COUNT; i++) {
 
-            Label horseName = new Label("Horse " + (i + 1));
-            horseName.setMinWidth(65);
+            final int horseNumber = i + 1;
 
-            horseBars[i] = new ProgressBar(0);
-            horseBars[i].setPrefWidth(420);
+            Label horseName = new Label("Horse " + horseNumber);
+            horseName.setMinWidth(70);
 
-            horseOwners[i] = new Label("Available");
-            horseOwners[i].setMinWidth(100);
+            Pane track = new Pane();
+            track.setPrefSize(TRACK_WIDTH, TRACK_HEIGHT);
+            track.setMinSize(TRACK_WIDTH, TRACK_HEIGHT);
+            track.setMaxSize(TRACK_WIDTH, TRACK_HEIGHT);
 
-            HBox lane = new HBox(
-                    12,
-                    horseName,
-                    horseBars[i],
-                    horseOwners[i]
+            track.setStyle(
+                    "-fx-background-color: #E9EDF2;" +
+                    "-fx-background-radius: 6;"
             );
 
+            // Starting line
+            Line startLine = new Line(
+                    START_X, 0, START_X, TRACK_HEIGHT);
+            startLine.setStroke(Color.DARKGRAY);
+            startLine.setStrokeWidth(2);
+
+            // Finish line
+            Line finishLine = new Line(
+                    FINISH_X, 0, FINISH_X, TRACK_HEIGHT);
+            finishLine.setStroke(Color.BLACK);
+            finishLine.setStrokeWidth(3);
+            finishLine.getStrokeDashArray().addAll(6.0, 4.0);
+
+            // A numbered, colored racing marker
+            Rectangle shape = new Rectangle(
+                    RACER_WIDTH, 26, colors[i]);
+            shape.setArcWidth(8);
+            shape.setArcHeight(8);
+
+            Label number = new Label(
+                    String.valueOf(horseNumber));
+            number.setTextFill(Color.WHITE);
+            number.setStyle("-fx-font-weight: bold;");
+
+            StackPane racer = new StackPane(shape, number);
+            racer.setLayoutX(START_X);
+            racer.setLayoutY(6);
+
+            racers[i] = racer;
+
+            track.getChildren().addAll(
+                    startLine, finishLine, racer);
+
+            horseOwners[i] = new Label("Available");
+            horseOwners[i].setMinWidth(110);
+
+            HBox lane = new HBox(
+                    12, horseName, track, horseOwners[i]);
             lane.setAlignment(Pos.CENTER_LEFT);
+
             lanes.getChildren().add(lane);
         }
 
-        // Horse selection dropdown
         horseChoice.getItems().addAll(
-                java.util.List.of(1, 2, 3, 4, 5, 6)
-        );
+                List.of(1, 2, 3, 4, 5, 6));
         horseChoice.setPromptText("Choose horse");
 
-        // Button actions
         selectButton.setOnAction(event -> {
             Integer horse = horseChoice.getValue();
 
@@ -133,14 +198,17 @@ public class RaceWindow extends Application {
                 startButton,
                 newRaceButton
         );
-
         controls.setAlignment(Pos.CENTER_LEFT);
 
+        resultLabel.setStyle("-fx-font-weight: bold;");
+        feedbackLabel.setWrapText(true);
+
         VBox root = new VBox(
-                20,
+                15,
                 title,
                 statusRow,
                 playerLabel,
+                trackLabels,
                 lanes,
                 controls,
                 resultLabel,
@@ -150,11 +218,10 @@ public class RaceWindow extends Application {
         root.setPadding(new Insets(20));
 
         stage.setTitle("Network Horse Race");
-        stage.setScene(new Scene(root, 850, 540));
+        stage.setScene(new Scene(root, 900, 590));
 
         updateControls();
 
-        // Close the TCP connection when the window closes
         stage.setOnCloseRequest(event -> {
             closing = true;
 
@@ -166,27 +233,41 @@ public class RaceWindow extends Application {
 
         stage.show();
 
-        // Connect after the window appears
-        connectToServer();
+        // Optional Eclipse program arguments: host port
+        List<String> args = getParameters().getRaw();
+
+        String host = args.size() >= 1
+                ? args.get(0) : "localhost";
+
+        int port = DEFAULT_PORT;
+
+        if (args.size() >= 2) {
+            try {
+                port = Integer.parseInt(args.get(1));
+
+                if (port < 1 || port > 65535) {
+                    throw new NumberFormatException();
+                }
+            } catch (NumberFormatException e) {
+                connectionLabel.setText("Invalid server port");
+                return;
+            }
+        }
+
+        connectToServer(host, port);
     }
 
-    // Connect without freezing JavaFX
-    private void connectToServer() {
+    private void connectToServer(String host, int port) {
 
         connectionLabel.setText("Connecting...");
 
         Thread connector = new Thread(() -> {
-
             try {
                 ClientConnection client = new ClientConnection(
-                        "localhost",
-                        SERVER_PORT,
-
-                        // Incoming server messages
+                        host,
+                        port,
                         message -> Platform.runLater(
                                 () -> handleMessage(message)),
-
-                        // Connection lost
                         reason -> Platform.runLater(() -> {
                             if (!closing) {
                                 connection = null;
@@ -200,7 +281,6 @@ public class RaceWindow extends Application {
                 );
 
                 Platform.runLater(() -> {
-
                     if (closing) {
                         client.close();
                         return;
@@ -212,9 +292,7 @@ public class RaceWindow extends Application {
                 });
 
             } catch (IOException e) {
-
                 Platform.runLater(() -> {
-
                     if (!closing) {
                         connectionLabel.setText(
                                 "Connection failed");
@@ -223,14 +301,12 @@ public class RaceWindow extends Application {
                     }
                 });
             }
-
         }, "client-connector");
 
         connector.setDaemon(true);
         connector.start();
     }
 
-    // Send a JSON request to the server
     private void sendRequest(String type, Integer horse) {
 
         if (connection == null || currentRound < 0) {
@@ -249,7 +325,6 @@ public class RaceWindow extends Application {
         connection.send(request.toString());
     }
 
-    // Handle JSON messages received from the server
     private void handleMessage(String message) {
 
         if (closing) {
@@ -272,10 +347,8 @@ public class RaceWindow extends Application {
                     playerLabel.setText("Client " + clientId);
                 }
 
-                case "state" -> {
-                    JsonNode state = data.path("state");
-                    updateRaceState(state);
-                }
+                case "state" ->
+                        updateRaceState(data.path("state"));
 
                 case "result" -> {
                     boolean accepted =
@@ -290,10 +363,8 @@ public class RaceWindow extends Application {
                     );
                 }
 
-                default -> {
-                    feedbackLabel.setText(
-                            "Unknown server message: " + type);
-                }
+                default -> feedbackLabel.setText(
+                        "Unknown message: " + type);
             }
 
         } catch (IOException e) {
@@ -302,7 +373,6 @@ public class RaceWindow extends Application {
         }
     }
 
-    // Display the latest race snapshot
     private void updateRaceState(JsonNode state) {
 
         if (!state.isObject()) {
@@ -312,10 +382,10 @@ public class RaceWindow extends Application {
         long round = state.path("round").asLong(-1);
         long revision = state.path("revision").asLong(-1);
 
-        // Ignore stale updates
+        // Prevent old updates from replacing new ones
         if (round < currentRound ||
-                (round == currentRound
-                        && revision <= latestRevision)) {
+                (round == currentRound &&
+                 revision <= latestRevision)) {
             return;
         }
 
@@ -323,14 +393,13 @@ public class RaceWindow extends Application {
 
         currentRound = round;
         latestRevision = revision;
-
         currentPhase = state.path("phase").asText("");
 
         int countdown =
                 state.path("countdownSeconds").asInt(-1);
 
         roundLabel.setText(
-                "Round " + currentRound + " - " + currentPhase);
+                "Round " + round + " - " + currentPhase);
 
         countdownLabel.setText(countdown >= 0
                 ? "Countdown: " + countdown
@@ -341,24 +410,25 @@ public class RaceWindow extends Application {
 
         int myHorse = 0;
 
-        // Update all six horses
         for (int i = 0; i < HORSE_COUNT; i++) {
 
             int position = positions.path(i).asInt(0);
             int owner = owners.path(i).asInt(0);
 
+            // Convert position 0-100 into movement
             double progress = Math.max(
                     0.0,
                     Math.min(1.0, position / 100.0)
             );
 
-            horseBars[i].setProgress(progress);
+            double distance =
+                    FINISH_X - RACER_WIDTH - START_X;
 
-            horseOwners[i].setText(
-                    owner == 0
+            racers[i].setTranslateX(progress * distance);
+
+            horseOwners[i].setText(owner == 0
                     ? "Available"
-                    : "Client " + owner
-            );
+                    : "Client " + owner);
 
             if (owner == clientId && clientId != 0) {
                 myHorse = i + 1;
@@ -366,24 +436,17 @@ public class RaceWindow extends Application {
         }
 
         if (clientId != 0) {
-
-            if (myHorse > 0) {
-                playerLabel.setText(
-                        "Client " + clientId
-                        + " - Horse " + myHorse);
-            } else {
-                playerLabel.setText(
-                        "Client " + clientId
-                        + " - Spectating");
-            }
+            playerLabel.setText(myHorse > 0
+                    ? "Client " + clientId
+                      + " - Horse " + myHorse
+                    : "Client " + clientId
+                      + " - Spectating");
         }
 
-        // Clear old messages when a new round begins
         if (newRound) {
             feedbackLabel.setText("");
         }
 
-        // Display the result
         if ("FINISHED".equals(currentPhase)) {
 
             int winnerHorse =
@@ -395,21 +458,16 @@ public class RaceWindow extends Application {
             long elapsedMillis =
                     state.path("elapsedMillis").asLong();
 
-            String winnerMessage;
-
-            if (winnerClient == 0) {
-                winnerMessage = "No client wins.";
-            } else {
-                winnerMessage =
-                        "Client " + winnerClient + " wins!";
-            }
+            String winnerMessage = winnerClient == 0
+                    ? "No client wins."
+                    : "Client " + winnerClient + " wins!";
 
             resultLabel.setText(
                     "Horse " + winnerHorse + " wins! "
                     + winnerMessage
                     + " Race time: "
                     + String.format(
-                            java.util.Locale.US,
+                            Locale.US,
                             "%.2f",
                             elapsedMillis / 1000.0)
                     + " seconds"
@@ -428,7 +486,6 @@ public class RaceWindow extends Application {
         updateControls();
     }
 
-    // Enable buttons only when their actions are allowed
     private void updateControls() {
 
         boolean connected = connection != null;
