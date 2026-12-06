@@ -2,7 +2,7 @@ package cop4027.catrace.protocol;
 
 /**
  * Immutable snapshot of one round, shared by the server and the client.
- * Arrays are indexed 0-5 for horses 1-6.
+ * Arrays are indexed 0-5 for cats 1-6.
  */
 public record RaceState(
         long round,
@@ -10,9 +10,9 @@ public record RaceState(
         Phase phase,
         int countdownSeconds,   // -1 when no countdown is running
         int[] positions,
-        int[] owners,           // owning client id per horse, 0 = available
+        int[] owners,           // owning client id per cat, 0 = available
         int clientsConnected,
-        int winnerHorse,        // 0 = no winner yet
+        int winnerCat,          // 0 = no winner yet
         int winnerClient,       // 0 = nobody won (or no result yet)
         long elapsedMillis) {
 
