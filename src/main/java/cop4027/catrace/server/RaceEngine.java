@@ -124,7 +124,7 @@ public final class RaceEngine implements AutoCloseable {
             releaseLocked(clientId);          // drop the old cat and take the new one
             owners[cat - 1] = clientId;       // in the same locked step
             publishLocked();
-            return Result.ok("You selected Horse " + cat + ".");
+            return Result.ok("You selected Cat " + cat + ".");
         }
     }
 
