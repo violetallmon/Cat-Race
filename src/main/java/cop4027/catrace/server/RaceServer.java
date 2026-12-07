@@ -1,6 +1,7 @@
 
 package cop4027.catrace.server;
 
+import cop4027.catrace.protocol.Protocol;
 import cop4027.catrace.protocol.RaceState;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -181,7 +182,7 @@ public final class RaceServer implements AutoCloseable {
 
                 switch (type) {
                     case "select" -> {
-                        JsonNode catNode = request.path("cat");
+                        JsonNode catNode = request.path(Protocol.CAT_FIELD);
 
                         if (!catNode.canConvertToInt()) {
                             sendResult(false, "Missing or invalid cat.");

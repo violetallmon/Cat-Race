@@ -1,6 +1,7 @@
 
 package cop4027.catrace.client;
 
+import cop4027.catrace.protocol.Protocol;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -319,7 +320,7 @@ public class RaceWindow extends Application {
         request.put("round", currentRound);
 
         if (cat != null) {
-            request.put("horse", cat);
+            request.put(Protocol.CAT_FIELD, cat);
         }
 
         connection.send(request.toString());
