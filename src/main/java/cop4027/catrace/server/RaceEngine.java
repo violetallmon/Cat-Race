@@ -15,21 +15,14 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Owns the shared race state and every game rule. Knows nothing about sockets.
- * All state is guarded by {@code lock}; nothing that blocks runs while holding it.
- */
+
 public final class RaceEngine implements AutoCloseable {
 
-    public static final int HORSES = 6;
+    public static final int CATS = 6;
     public static final int FINISH = 100;
     public static final int COUNTDOWN_SECONDS = 20;
 
-    /**
-     * How the engine reaches one connection. Called while the lock is held,
-     * so implementations MUST NOT block: e.g. offer() to a bounded queue,
-     * and if it is full, mark that client as too slow and close it.
-     */
+    
     public interface Subscriber {
         void identity(int clientId);
 
@@ -50,19 +43,19 @@ public final class RaceEngine implements AutoCloseable {
     private final Object lock = new Object();
     private final ScheduledExecutorService timer =
             Executors.newSingleThreadScheduledExecutor(r -> daemon(r, "countdown"));
-    private final ExecutorService horsePool =
-            Executors.newCachedThreadPool(r -> daemon(r, "horse"));
+    private final ExecutorService catPool =
+            Executors.newCachedThreadPool(r -> daemon(r, "cat"));
 
-    // ---------- shared state (guarded by lock) ----------
+    // shared state, guarded by lock
     private final Map<Integer, Subscriber> clients = new LinkedHashMap<>();
     private int nextClientId;
 
     private long round;
     private long revision;
     private Phase phase;
-    private final int[] positions = new int[HORSES];
-    private final int[] owners = new int[HORSES];
-    private int winnerHorse;
+    private final int[] positions = new int[CATS];
+    private final int[] owners = new int[CATS];
+    private int winnerCat;
     private int winnerClient;
     private long startNanos;
     private long elapsedMillis;
@@ -70,7 +63,7 @@ public final class RaceEngine implements AutoCloseable {
     private ScheduledFuture<?> countdownTask;     // null = no countdown running
     private long countdownToken;                  // changes on every countdown start/cancel
     private long countdownDeadlineNanos;
-    private final List<Future<?>> horseTasks = new ArrayList<>();
+    private final List<Future<?>> catTasks = new ArrayList<>();
 
     public RaceEngine() {
         synchronized (lock) {
@@ -78,9 +71,7 @@ public final class RaceEngine implements AutoCloseable {
         }
     }
 
-    // =====================================================================
-    // Connections
-    // =====================================================================
+
 
     public int connect(Subscriber subscriber) {
         synchronized (lock) {
@@ -110,32 +101,30 @@ public final class RaceEngine implements AutoCloseable {
         }
     }
 
-    // =====================================================================
     // Client requests
-    // =====================================================================
 
-    public Result select(int clientId, long expectedRound, int horse) {
+    public Result select(int clientId, long expectedRound, int cat) {
         synchronized (lock) {
             Result problem = checkLocked(clientId, expectedRound, Phase.WAITING);
             if (problem != null) {
                 return problem;
             }
-            if (horse < 1 || horse > HORSES) {
-                return Result.reject("Horse must be 1-" + HORSES + ".");
+            if (cat < 1 || cat > CATS) {
+                return Result.reject("Horse must be 1-" + CATS + ".");
             }
 
-            int owner = owners[horse - 1];
+            int owner = owners[cat - 1];
             if (owner == clientId) {
-                return Result.ok("You already have Horse " + horse + ".");
+                return Result.ok("You already have Horse " + cat + ".");
             }
             if (owner != 0) {
-                return Result.reject("Horse " + horse + " is unavailable.");
+                return Result.reject("Horse " + cat + " is unavailable.");
             }
 
-            releaseLocked(clientId);          // drop the old horse and take the new one
-            owners[horse - 1] = clientId;     // in the same locked step
+            releaseLocked(clientId);          // drop the old cat and take the new one
+            owners[cat - 1] = clientId;       // in the same locked step
             publishLocked();
-            return Result.ok("You selected Horse " + horse + ".");
+            return Result.ok("You selected Horse " + cat + ".");
         }
     }
 
@@ -185,9 +174,9 @@ public final class RaceEngine implements AutoCloseable {
         }
     }
 
-    // =====================================================================
+    
     // Countdown
-    // =====================================================================
+    
 
     private void startCountdownLocked() {
         long token = ++countdownToken;
@@ -225,9 +214,9 @@ public final class RaceEngine implements AutoCloseable {
         return (int) Math.max(0, (left + 999_999_999L) / 1_000_000_000L);   // round up
     }
 
-    // =====================================================================
+    
     // Race
-    // =====================================================================
+    
 
     /** The ONE start transition. Caller must hold the lock and have checked phase == WAITING. */
     private void beginRaceLocked() {
@@ -235,20 +224,20 @@ public final class RaceEngine implements AutoCloseable {
         phase = Phase.RUNNING;
         startNanos = System.nanoTime();
         long raceRound = round;
-        for (int h = 1; h <= HORSES; h++) {
-            int horse = h;
-            horseTasks.add(horsePool.submit(() -> runHorse(raceRound, horse)));
+        for (int catNumber = 1; catNumber <= CATS; catNumber++) {
+            int cat = catNumber;
+            catTasks.add(catPool.submit(() -> runCat(raceRound, cat)));
         }
         publishLocked();
     }
 
-    /** One horse worker. Sleeps outside the lock, commits each move inside it. */
-    private void runHorse(long raceRound, int horse) {
+    /** One cat worker. Sleeps outside the lock, commits each move inside it. */
+    private void runCat(long raceRound, int cat) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
         try {
             while (true) {
                 Thread.sleep(random.nextInt(100, 201));
-                if (!advance(raceRound, horse, random.nextInt(1, 4))) {
+                if (!advance(raceRound, cat, random.nextInt(1, 4))) {
                     return;                   // race over or this is an old round's worker
                 }
             }
@@ -258,35 +247,35 @@ public final class RaceEngine implements AutoCloseable {
     }
 
     /** Protected race-state operation. Returns false when this worker should stop. */
-    private boolean advance(long raceRound, int horse, int step) {
+    private boolean advance(long raceRound, int cat, int step) {
         synchronized (lock) {
             if (raceRound != round || phase != Phase.RUNNING) {
                 return false;
             }
-            int i = horse - 1;
+            int i = cat - 1;
             positions[i] = Math.min(FINISH, positions[i] + step);
             if (positions[i] >= FINISH) {     // only the first finisher can get here
                 phase = Phase.FINISHED;
-                winnerHorse = horse;
-                winnerClient = owners[i];     // 0 if the horse was unselected
+                winnerCat = cat;
+                winnerClient = owners[i];     // 0 if the cat was unselected
                 elapsedMillis = (System.nanoTime() - startNanos) / 1_000_000;
-                stopHorsesLocked();
+                stopCatsLocked();
             }
             publishLocked();
             return phase == Phase.RUNNING;
         }
     }
 
-    private void stopHorsesLocked() {
-        for (Future<?> task : horseTasks) {
+    private void stopCatsLocked() {
+        for (Future<?> task : catTasks) {
             task.cancel(true);                // interrupts sleep; never Thread.stop()
         }
-        horseTasks.clear();
+        catTasks.clear();
     }
 
-    // =====================================================================
+    
     // Helpers (caller holds the lock)
-    // =====================================================================
+    
 
     private void resetRoundLocked() {
         round++;
@@ -294,10 +283,10 @@ public final class RaceEngine implements AutoCloseable {
         phase = Phase.WAITING;
         Arrays.fill(positions, 0);
         Arrays.fill(owners, 0);
-        winnerHorse = 0;
+        winnerCat = 0;
         winnerClient = 0;
         elapsedMillis = 0;
-        horseTasks.clear();
+        catTasks.clear();
     }
 
     private Result checkLocked(int clientId, long expectedRound, Phase required) {
@@ -315,7 +304,7 @@ public final class RaceEngine implements AutoCloseable {
     }
 
     private boolean releaseLocked(int clientId) {
-        for (int i = 0; i < HORSES; i++) {
+        for (int i = 0; i < CATS; i++) {
             if (owners[i] == clientId) {
                 owners[i] = 0;
                 return true;
@@ -334,7 +323,7 @@ public final class RaceEngine implements AutoCloseable {
 
     private RaceState snapshotLocked() {
         return new RaceState(round, revision, phase, remainingSecondsLocked(),
-                positions, owners, clients.size(), winnerHorse, winnerClient, elapsedMillis);
+                positions, owners, clients.size(), winnerCat, winnerClient, elapsedMillis);
     }
 
     private static Thread daemon(Runnable r, String name) {
@@ -346,6 +335,6 @@ public final class RaceEngine implements AutoCloseable {
     @Override
     public void close() {
         timer.shutdownNow();
-        horsePool.shutdownNow();
+        catPool.shutdownNow();
     }
 }

@@ -47,7 +47,7 @@ class RaceEngineTest {
                     engine.snapshot().owners());
 
             assertTrue(engine.watchOnly(firstId, round).accepted());
-            assertArrayEquals(new int[RaceEngine.HORSES], engine.snapshot().owners());
+            assertArrayEquals(new int[RaceEngine.CATS], engine.snapshot().owners());
             assertEquals("You are watching as a spectator.",
                     engine.watchOnly(firstId, round).message());
         }
@@ -60,7 +60,7 @@ class RaceEngineTest {
             long round = engine.snapshot().round();
 
             assertFalse(engine.select(clientId, round, 0).accepted());
-            assertFalse(engine.select(clientId, round, RaceEngine.HORSES + 1).accepted());
+            assertFalse(engine.select(clientId, round, RaceEngine.CATS + 1).accepted());
             assertFalse(engine.select(clientId, round - 1, 1).accepted());
             assertTrue(engine.start(clientId, round).accepted());
             assertEquals(RaceState.Phase.RUNNING, engine.snapshot().phase());
@@ -79,7 +79,7 @@ class RaceEngineTest {
             engine.disconnect(clientId);
 
             assertEquals(0, engine.snapshot().clientsConnected());
-            assertArrayEquals(new int[RaceEngine.HORSES], engine.snapshot().owners());
+            assertArrayEquals(new int[RaceEngine.CATS], engine.snapshot().owners());
         }
     }
 

@@ -181,15 +181,15 @@ public final class RaceServer implements AutoCloseable {
 
                 switch (type) {
                     case "select" -> {
-                        JsonNode horseNode = request.path("horse");
+                        JsonNode catNode = request.path("cat");
 
-                        if (!horseNode.canConvertToInt()) {
-                            sendResult(false, "Missing or invalid horse.");
+                        if (!catNode.canConvertToInt()) {
+                            sendResult(false, "Missing or invalid cat.");
                             continue;
                         }
 
                         result = engine.select(
-                                clientId, round, horseNode.intValue());
+                                clientId, round, catNode.intValue());
                     }
 
                     case "watch" ->

@@ -28,7 +28,7 @@ import javafx.stage.Stage;
 
 public class RaceWindow extends Application {
 
-    private static final int HORSE_COUNT = 6;
+    private static final int CAT_COUNT = 6;
     private static final int DEFAULT_PORT = 55000;
 
     // Track dimensions
@@ -55,8 +55,8 @@ public class RaceWindow extends Application {
     private final Label resultLabel = new Label("Race has not started");
     private final Label feedbackLabel = new Label("");
 
-    private final StackPane[] racers = new StackPane[HORSE_COUNT];
-    private final Label[] horseOwners = new Label[HORSE_COUNT];
+    private final StackPane[] racers = new StackPane[CAT_COUNT];
+    private final Label[] catOwners = new Label[CAT_COUNT];
 
     private final Color[] colors = {
         Color.web("#D35454"),
@@ -67,9 +67,9 @@ public class RaceWindow extends Application {
         Color.web("#3B9C9F")
     };
 
-    private final ComboBox<Integer> horseChoice = new ComboBox<>();
+    private final ComboBox<Integer> catChoice = new ComboBox<>();
 
-    private final Button selectButton = new Button("Select Horse");
+    private final Button selectButton = new Button("Select Cat");
     private final Button watchButton = new Button("Watch Only");
     private final Button startButton = new Button("Start");
     private final Button newRaceButton = new Button("New Race");
@@ -77,7 +77,7 @@ public class RaceWindow extends Application {
     @Override
     public void start(Stage stage) {
 
-        Label title = new Label("Network Horse Race");
+        Label title = new Label("Network Cat Race");
         title.setStyle("-fx-font-size: 24px; -fx-font-weight: bold;");
 
         HBox statusRow = new HBox(22,
@@ -107,12 +107,12 @@ public class RaceWindow extends Application {
 
         VBox lanes = new VBox(10);
 
-        for (int i = 0; i < HORSE_COUNT; i++) {
+        for (int i = 0; i < CAT_COUNT; i++) {
 
-            final int horseNumber = i + 1;
+            final int catNumber = i + 1;
 
-            Label horseName = new Label("Horse " + horseNumber);
-            horseName.setMinWidth(70);
+            Label catName = new Label("Cat " + catNumber);
+            catName.setMinWidth(70);
 
             Pane track = new Pane();
             track.setPrefSize(TRACK_WIDTH, TRACK_HEIGHT);
@@ -144,7 +144,7 @@ public class RaceWindow extends Application {
             shape.setArcHeight(8);
 
             Label number = new Label(
-                    String.valueOf(horseNumber));
+                    String.valueOf(catNumber));
             number.setTextFill(Color.WHITE);
             number.setStyle("-fx-font-weight: bold;");
 
@@ -157,25 +157,25 @@ public class RaceWindow extends Application {
             track.getChildren().addAll(
                     startLine, finishLine, racer);
 
-            horseOwners[i] = new Label("Available");
-            horseOwners[i].setMinWidth(110);
+            catOwners[i] = new Label("Available");
+            catOwners[i].setMinWidth(110);
 
             HBox lane = new HBox(
-                    12, horseName, track, horseOwners[i]);
+                    12, catName, track, catOwners[i]);
             lane.setAlignment(Pos.CENTER_LEFT);
 
             lanes.getChildren().add(lane);
         }
 
-        horseChoice.getItems().addAll(
+        catChoice.getItems().addAll(
                 List.of(1, 2, 3, 4, 5, 6));
-        horseChoice.setPromptText("Choose horse");
+        catChoice.setPromptText("Choose horse");
 
         selectButton.setOnAction(event -> {
-            Integer horse = horseChoice.getValue();
+            Integer cat = catChoice.getValue();
 
-            if (horse != null) {
-                sendRequest("select", horse);
+            if (cat != null) {
+                sendRequest("select", cat);
             }
         });
 
@@ -188,11 +188,11 @@ public class RaceWindow extends Application {
         newRaceButton.setOnAction(event ->
                 sendRequest("new_race", null));
 
-        horseChoice.setOnAction(event -> updateControls());
+        catChoice.setOnAction(event -> updateControls());
 
         HBox controls = new HBox(
                 10,
-                horseChoice,
+                catChoice,
                 selectButton,
                 watchButton,
                 startButton,
@@ -307,7 +307,7 @@ public class RaceWindow extends Application {
         connector.start();
     }
 
-    private void sendRequest(String type, Integer horse) {
+    private void sendRequest(String type, Integer cat) {
 
         if (connection == null || currentRound < 0) {
             return;
@@ -318,8 +318,8 @@ public class RaceWindow extends Application {
         request.put("type", type);
         request.put("round", currentRound);
 
-        if (horse != null) {
-            request.put("horse", horse);
+        if (cat != null) {
+            request.put("horse", cat);
         }
 
         connection.send(request.toString());
@@ -408,9 +408,9 @@ public class RaceWindow extends Application {
         JsonNode positions = state.path("positions");
         JsonNode owners = state.path("owners");
 
-        int myHorse = 0;
+        int myCat = 0;
 
-        for (int i = 0; i < HORSE_COUNT; i++) {
+        for (int i = 0; i < CAT_COUNT; i++) {
 
             int position = positions.path(i).asInt(0);
             int owner = owners.path(i).asInt(0);
@@ -426,19 +426,19 @@ public class RaceWindow extends Application {
 
             racers[i].setTranslateX(progress * distance);
 
-            horseOwners[i].setText(owner == 0
+            catOwners[i].setText(owner == 0
                     ? "Available"
                     : "Client " + owner);
 
             if (owner == clientId && clientId != 0) {
-                myHorse = i + 1;
+                myCat = i + 1;
             }
         }
 
         if (clientId != 0) {
-            playerLabel.setText(myHorse > 0
+            playerLabel.setText(myCat > 0
                     ? "Client " + clientId
-                      + " - Horse " + myHorse
+                      + " - Cat " + myCat
                     : "Client " + clientId
                       + " - Spectating");
         }
@@ -496,10 +496,10 @@ public class RaceWindow extends Application {
         boolean finished = connected
                 && "FINISHED".equals(currentPhase);
 
-        horseChoice.setDisable(!waiting);
+        catChoice.setDisable(!waiting);
 
         selectButton.setDisable(
-                !waiting || horseChoice.getValue() == null);
+                !waiting || catChoice.getValue() == null);
 
         watchButton.setDisable(!waiting);
         startButton.setDisable(!waiting);
