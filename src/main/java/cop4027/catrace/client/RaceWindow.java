@@ -18,6 +18,8 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
@@ -38,6 +40,15 @@ public class RaceWindow extends Application {
     private static final double START_X = 14;
     private static final double FINISH_X = 410;
     private static final double RACER_WIDTH = 26;
+    
+    private static final String[] CAT_PHOTOS = {
+    		"Eliza.jpg",
+    		"Hamilton.jpg",
+    		"Nino.jpg",
+    		"Sansa.jpg",
+    		"SweetPea.jpg",
+    		"angelica.jpg"
+    };
 
     private final ObjectMapper json = new ObjectMapper();
 
@@ -150,6 +161,19 @@ public class RaceWindow extends Application {
             number.setStyle("-fx-font-weight: bold;");
 
             StackPane racer = new StackPane(shape, number);
+            
+
+java.net.URL photoUrl = getClass().getResource("/" + CAT_PHOTOS[i]);
+
+if (photoUrl != null) {
+    ImageView photo = new ImageView(new Image(photoUrl.toExternalForm()));
+    photo.setFitWidth(RACER_WIDTH);
+    photo.setFitHeight(26);
+    photo.setPreserveRatio(false);
+    racer.getChildren().add(photo);
+}
+
+            
             racer.setLayoutX(START_X);
             racer.setLayoutY(6);
 
@@ -170,7 +194,7 @@ public class RaceWindow extends Application {
 
         catChoice.getItems().addAll(
                 List.of(1, 2, 3, 4, 5, 6));
-        catChoice.setPromptText("Choose horse");
+        catChoice.setPromptText("Choose cat");
 
         selectButton.setOnAction(event -> {
             Integer cat = catChoice.getValue();
@@ -218,7 +242,7 @@ public class RaceWindow extends Application {
 
         root.setPadding(new Insets(20));
 
-        stage.setTitle("Network Horse Race");
+        stage.setTitle("Network Cat Race");
         stage.setScene(new Scene(root, 900, 590));
 
         updateControls();
