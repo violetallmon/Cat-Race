@@ -449,8 +449,8 @@ public class RaceWindow extends Application {
 
         if ("FINISHED".equals(currentPhase)) {
 
-            int winnerHorse =
-                    state.path("winnerHorse").asInt();
+            int winnerCat =
+                    state.path("winnerCat").asInt();
 
             int winnerClient =
                     state.path("winnerClient").asInt();
@@ -463,7 +463,7 @@ public class RaceWindow extends Application {
                     : "Client " + winnerClient + " wins!";
 
             resultLabel.setText(
-                    "Horse " + winnerHorse + " wins! "
+                    "Cat " + winnerCat + " wins! "
                     + winnerMessage
                     + " Race time: "
                     + String.format(
